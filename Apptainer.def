@@ -1,0 +1,54 @@
+Bootstrap: docker
+From: ubuntu:22.04
+
+%post
+    export DEBIAN_FRONTEND=noninteractive
+
+    apt-get update
+    apt-get install -y \
+        bash \
+        build-essential \
+        ca-certificates \
+        curl \
+        git \
+        iproute2 \
+        locales \
+        openssh-server \
+        procps \
+        sudo \
+        vim \
+        wget
+    apt-get clean
+    rm -rf /var/lib/apt/lists/*
+
+    locale-gen en_US.UTF-8
+
+    mkdir -p /run/sshd /var/run/sshd /workspace
+    ssh-keygen -A
+
+    useradd -m -s /bin/bash trae
+    echo "trae:rsj123456." | chpasswd
+    echo "trae ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/trae
+    chmod 0440 /etc/sudoers.d/trae
+
+    sed -i 's/^#\?PasswordAuthentication .*/PasswordAuthentication yes/' /etc/ssh/sshd_config
+    sed -i 's/^#\?UsePAM .*/UsePAM no/' /etc/ssh/sshd_config
+    sed -i 's/^#\?PermitRootLogin .*/PermitRootLogin no/' /etc/ssh/sshd_config
+
+    cat >/etc/ssh/sshd_config.d/trae.conf <<'EOF'
+ListenAddress 0.0.0.0
+PasswordAuthentication yes
+PermitRootLogin no
+UsePAM no
+PidFile /tmp/trae-sshd.pid
+EOF
+
+%environment
+    export LANG=en_US.UTF-8
+    export LC_ALL=en_US.UTF-8
+
+%runscript
+    exec /usr/sbin/sshd -D -e -p "${TRAE_SSH_PORT:-2222}" -f /etc/ssh/sshd_config
+
+%startscript
+    exec /usr/sbin/sshd -D -e -p "${TRAE_SSH_PORT:-2222}" -f /etc/ssh/sshd_config
